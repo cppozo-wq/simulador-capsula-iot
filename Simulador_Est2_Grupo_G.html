@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 Simulador IoT - Cápsula de Resina 3D</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #0a0a2a 0%, #1a0a3e 50%, #2a0a4e 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #00A651, #E3002B, #00A651);
+            background-size: 300% 300%;
+            padding: 15px 30px;
+            text-align: center;
+            box-shadow: 0 4px 30px rgba(0, 166, 81, 0.3);
+            animation: gradientBG 4s ease-in-out infinite;
+        }
+        
+        @keyframes gradientBG {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        .header h1 {
+            font-size: 2.2em;
+            font-weight: 800;
+            color: white;
+            text-shadow: 0 0 30px rgba(0, 166, 81, 0.5);
+            letter-spacing: 2px;
+        }
+        
+        .header p {
+            opacity: 0.95;
+            font-size: 1em;
+            color: white;
+        }
+        
+        .header .badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 4px 15px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            margin-top: 5px;
+            color: white;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        /* ============================================================
+           PANEL 3D
+           ============================================================ */
+        .panel-3d {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            grid-row: 1 / 5;
+            height: 850px;
+            position: relative;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        .panel-3d canvas {
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        .info-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 18px;
+            border-radius: 12px;
+            border-left: 4px solid #00A651;
+            backdrop-filter: blur(10px);
+            pointer-events: none;
+            font-size: 0.8em;
+            min-width: 140px;
+        }
+        
+        .info-overlay .label { color: #00A651; font-weight: bold; }
+        .info-overlay .value { color: #ffd93d; font-weight: bold; }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            color: #888;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .loading .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid #00A651;
+            border-right: 4px solid #E3002B;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* ============================================================
+           PANEL DE CONTROL
+           ============================================================ */
+        .panel-control {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .panel-control h2 {
+            color: #00A651;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+        
+        .control-group { margin-bottom: 8px; }
+        
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75em;
+            color: #aaa;
+        }
+        
+        .control-group label .value { color: #00A651; font-weight: bold; }
+        
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #00A651, #E3002B);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00A651, #E3002B);
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 166, 81, 0.4);
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 5px;
+            margin-top: 8px;
+        }
+        
+        .btn {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: 0.7em;
+            color: white;
+        }
+        
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+        .btn:active { transform: scale(0.95); }
+        
+        .btn-primary { background: linear-gradient(135deg, #00A651, #008844); color: white; }
+        .btn-success { background: linear-gradient(135deg, #00A651, #00ff87); color: #0a0a2a; }
+        .btn-danger { background: linear-gradient(135deg, #E3002B, #cc0024); color: white; }
+        .btn-warning { background: linear-gradient(135deg, #ffd93d, #ff6b35); color: #0a0a2a; }
+        .btn-purple { background: linear-gradient(135deg, #7b2ffc, #a855f7); color: white; }
+        .btn-outline { background: transparent; border: 2px solid rgba(255,255,255,0.2); color: white; }
+        .btn-white { background: white; color: #0a0a2a; }
+        
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .stats-bar .stat { font-size: 0.65em; color: #888; }
+        .stats-bar .stat span { color: #fff; font-weight: bold; }
+        
+        /* ============================================================
+           PANEL DE RESULTADOS
+           ============================================================ */
+        .panel-resultados {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .panel-resultados h2 {
+            color: #E3002B;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+        
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 4px;
+        }
+        
+        .result-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 8px;
+            border-radius: 6px;
+            border-left: 3px solid #00A651;
+        }
+        
+        .result-item .label {
+            font-size: 0.5em;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .result-item .value {
+            font-size: 0.85em;
+            font-weight: bold;
+            color: white;
+        }
+        
+        .result-item .value.highlight { color: #E3002B; }
+        .result-item .value.green { color: #00A651; }
+        .result-item .value.gold { color: #ffd93d; }
+        .result-item .value.blue { color: #00d4ff; }
+        .result-item .value.purple { color: #a855f7; }
+        .result-item .sub { font-size: 0.55em; color: #666; }
+        .result-item.span3 { grid-column: span 3; }
+        
+        /* ============================================================
+           PANEL DE ANIMACIÓN 2D
+           ============================================================ */
+        .panel-animacion {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-animacion h2 {
+            color: #00A651;
+            margin-bottom: 8px;
+            font-size: 1em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .animacion-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            flex: 1;
+        }
+        
+        .canvas-wrapper {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 8px;
+            min-height: 200px;
+            position: relative;
+        }
+        
+        .canvas-wrapper canvas {
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 8px;
+        }
+        
+        .interpretacion-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 3px;
+        }
+        
+        .interpretacion-box .titulo {
+            color: #E3002B;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+        
+        .interpretacion-box .ventaja {
+            color: #00A651;
+            font-size: 0.65em;
+            padding-left: 18px;
+            position: relative;
+        }
+        
+        .interpretacion-box .ventaja::before {
+            content: '✅ ';
+            position: absolute;
+            left: -5px;
+        }
+        
+        .interpretacion-box .limitacion {
+            color: #E3002B;
+            font-size: 0.65em;
+            padding-left: 18px;
+            position: relative;
+        }
+        
+        .interpretacion-box .limitacion::before {
+            content: '⚠️ ';
+            position: absolute;
+            left: -5px;
+        }
+        
+        .interpretacion-box .destacado {
+            color: #00A651;
+            font-size: 0.6em;
+            font-style: italic;
+            margin-top: 3px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding-top: 4px;
+        }
+        
+        .formulas-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 8px 15px;
+            margin-top: 8px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        
+        .formulas-box .formula {
+            font-size: 0.7em;
+            color: #fff;
+            font-family: 'Times New Roman', serif;
+            background: rgba(255,255,255,0.05);
+            padding: 3px 12px;
+            border-radius: 6px;
+            border-left: 2px solid #00A651;
+        }
+        
+        .formulas-box .formula .math { color: #00A651; }
+        .formulas-box .formula .math-red { color: #E3002B; }
+        
+        @media (max-width: 1200px) {
+            .container { grid-template-columns: 1fr; }
+            .panel-3d { grid-row: auto; height: 450px; }
+            .animacion-row { grid-template-columns: 1fr; }
+            .result-grid { grid-template-columns: 1fr 1fr; }
+            .btn-group { grid-template-columns: 1fr 1fr; }
+        }
+        
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.3em; }
+            .result-grid { grid-template-columns: 1fr; }
+            .btn-group { grid-template-columns: 1fr; }
+            .container { padding: 10px; gap: 10px; }
+            .panel-3d { height: 300px; }
+            .formulas-box { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <!-- ENCABEZADO -->
+    <div class="header">
+        <h1>🚀 SIMULADOR IoT - CÁPSULA DE RESINA 3D</h1>
+        <p>Caso de Estudio 2 - Cálculo Diferencial e Integral | ESPE</p>
+        <div class="badge">⚡ NRC: 30172 | Grupo: G</div>
+    </div>
+    
+    <!-- CONTENIDO -->
+    <div class="container">
+        <!-- PANEL 3D -->
+        <div class="panel-3d" id="panel3d">
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <span>Cargando simulador 3D...</span>
+            </div>
+            <div class="info-overlay">
+                <div><span class="label">🔄</span> Arrastra para rotar</div>
+                <div><span class="label">🔍</span> Scroll para zoom</div>
+                <div><span class="label">⚡</span> <span class="value" id="fpsDisplay">60</span> FPS</div>
+            </div>
+        </div>
+        
+        <!-- PANEL DE CONTROL -->
+        <div class="panel-control">
+            <h2>🎮 Controles Interactivos</h2>
+            
+            <div class="control-group">
+                <label>Velocidad de Rotación <span class="value" id="rotSpeedVal">1.0x</span></label>
+                <input type="range" id="rotSpeed" min="0" max="3" step="0.1" value="1">
+            </div>
+            
+            <div class="control-group">
+                <label>Transparencia Exterior <span class="value" id="opacityVal">70%</span></label>
+                <input type="range" id="opacity" min="20" max="100" step="1" value="70">
+            </div>
+            
+            <div class="control-group">
+                <label>Zoom <span class="value" id="zoomVal">100%</span></label>
+                <input type="range" id="zoom" min="50" max="200" step="5" value="100">
+            </div>
+            
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="toggleRotation()">⏸️ Pausar</button>
+                <button class="btn btn-success" onclick="resetView()">🔄 Reset</button>
+                <button class="btn btn-warning" onclick="toggleWireframe()">🔲 Wireframe</button>
+                <button class="btn btn-danger" onclick="toggleCutaway()">✂️ Corte</button>
+                <button class="btn btn-purple" onclick="toggleAxes()">📐 Ejes</button>
+                <button class="btn btn-outline" onclick="screenshot()">📷 Captura</button>
+            </div>
+            
+            <div class="stats-bar">
+                <div class="stat">Estado: <span id="statusBadge" style="color:#00A651;">● Activo</span></div>
+                <div class="stat">Polígonos: <span id="polyCount">0</span></div>
+            </div>
+        </div>
+        
+        <!-- PANEL DE RESULTADOS -->
+        <div class="panel-resultados">
+            <h2>📊 Resultados del Cálculo</h2>
+            <div class="result-grid">
+                <div class="result-item">
+                    <div class="label">Área Transversal</div>
+                    <div class="value highlight">8/3 cm²</div>
+                    <div class="sub">≈ 2.667 cm²</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">Volumen Exterior</div>
+                    <div class="value blue">192π/5 cm³</div>
+                    <div class="sub">≈ 120.64 cm³</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">Volumen Interior</div>
+                    <div class="value purple">80π/3 cm³</div>
+                    <div class="sub">≈ 83.78 cm³</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">Material Utilizado</div>
+                    <div class="value green">176π/15 cm³</div>
+                    <div class="sub">≈ 36.86 cm³</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">Masa (ρ=1.18 g/cm³)</div>
+                    <div class="value gold">≈ 43.50 g</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">Costo Unitario</div>
+                    <div class="value highlight">$1.66</div>
+                </div>
+                <div class="result-item span3">
+                    <div class="label">Costo 50 Unidades</div>
+                    <div class="value gold">≈ $82.95</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- PANEL DE ANIMACIÓN 2D -->
+        <div class="panel-animacion">
+            <h2>📐 Animación 2D - Generación del Área</h2>
+            
+            <div class="animacion-row">
+                <div class="canvas-wrapper">
+                    <canvas id="graficaAnimada"></canvas>
+                </div>
+                
+                <div class="interpretacion-box">
+                    <div class="titulo">🔍 Interpretación Geométrica</div>
+                    
+                    <div class="ventaja">Volumen interior (83.78 cm³) suficiente para placa ESP32 + batería LiPo + módulo LoRa</div>
+                    <div class="ventaja">Material reducido: solo 30.6% del volumen exterior → menos peso y costo</div>
+                    <div class="ventaja">Forma cerrada simétrica: protección contra lluvia y polvo</div>
+                    
+                    <div class="limitacion">Espesor no uniforme: frágil en extremos (x = ±4)</div>
+                    <div class="limitacion">Sin orificios para antena, sensores o carga</div>
+                    <div class="limitacion">No considera disipación térmica</div>
+                    
+                    <div class="destacado">💡 Este simulador muestra cómo las integrales definidas modelan objetos reales en ingeniería.</div>
+                </div>
+            </div>
+            
+            <!-- Fórmulas -->
+            <div class="formulas-box">
+                <div class="formula">
+                    <span class="math">f(x)</span> = 3(1 − x²/16) &nbsp;|&nbsp; 
+                    <span class="math-red">g(x)</span> = 5/2(1 − x²/16)
+                </div>
+                <div class="formula">
+                    <span class="math">Dom</span> = x ∈ [-4, 4] cm
+                </div>
+                <div class="formula">
+                    <span class="math">Área</span> = ∫[f(x) − g(x)] dx
+                </div>
+                <div class="formula">
+                    <span class="math">Vol</span> = π∫[f(x)² − g(x)²] dx
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- SCRIPTS -->
+    <script>
+        // ================================================================
+        // 1. THREE.JS - SIMULADOR 3D CON COLORES ESPE
+        // ================================================================
+        
+        let scene, camera, renderer, controls;
+        let exteriorMesh, interiorMesh, cutawayMesh, cutawayPlane;
+        let isRotating = true;
+        let isWireframe = false;
+        let isCutaway = false;
+        let showAxes = true;
+        let rotationSpeed = 1.0;
+        let animationId;
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+        let axesHelper;
+        
+        const A = 4, B_EXT = 3, B_INT = 2.5;
+        
+        // Colores ESPE
+        const COLOR_ESPE_GREEN = 0x00A651;
+        const COLOR_ESPE_RED = 0xE3002B;
+        const COLOR_ESPE_WHITE = 0xFFFFFF;
+        
+        function f(x) { return B_EXT * (1 - x*x / (A*A)); }
+        function g(x) { return B_INT * (1 - x*x / (A*A)); }
+        
+        function createCapsuleGeometry(radiusFunc, color, opacity = 0.7, isInterior = false) {
+            const points = [];
+            for (let i = 0; i <= 50; i++) {
+                const t = i / 50;
+                const x = -A + t * 2 * A;
+                const r = radiusFunc(x);
+                if (r >= 0) points.push(new THREE.Vector3(x, r, 0));
+            }
+            if (isInterior) points.reverse();
+            
+            const geometry = new THREE.LatheGeometry(points, 64);
+            const material = new THREE.MeshPhysicalMaterial({
+                color: color,
+                transparent: true,
+                opacity: opacity,
+                roughness: 0.3,
+                metalness: 0.1,
+                clearcoat: 0.2,
+                side: THREE.DoubleSide,
+                wireframe: isWireframe,
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+        
+        function initScene() {
+            const container = document.getElementById('panel3d');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a2a);
+            
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(12, 8, 12);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 4;
+            controls.maxDistance = 30;
+            controls.target.set(0, 0, 0);
+            controls.update();
+            
+            // Luces
+            const ambient = new THREE.AmbientLight(0x404060, 0.5);
+            scene.add(ambient);
+            
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+            
+            const fillLight = new THREE.DirectionalLight(0x4488ff, 0.5);
+            fillLight.position.set(-10, 0, 10);
+            scene.add(fillLight);
+            
+            const rimLight = new THREE.DirectionalLight(0xff6b6b, 0.3);
+            rimLight.position.set(0, -10, 10);
+            scene.add(rimLight);
+            
+            // Eje de rotación
+            const axisGeo = new THREE.CylinderGeometry(0.04, 0.04, A*2.4, 8);
+            const axisMat = new THREE.MeshPhysicalMaterial({
+                color: COLOR_ESPE_GREEN,
+                emissive: COLOR_ESPE_GREEN,
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.7
+            });
+            const axis = new THREE.Mesh(axisGeo, axisMat);
+            axis.rotation.z = Math.PI / 2;
+            scene.add(axis);
+            
+            // Flechas
+            const coneGeo = new THREE.ConeGeometry(0.15, 0.4, 8);
+            const coneMat = new THREE.MeshPhysicalMaterial({ 
+                color: COLOR_ESPE_GREEN, 
+                emissive: COLOR_ESPE_GREEN, 
+                emissiveIntensity: 0.3 
+            });
+            const arrow1 = new THREE.Mesh(coneGeo, coneMat);
+            arrow1.position.set(A*1.2, 0, 0);
+            arrow1.rotation.z = -Math.PI/2;
+            scene.add(arrow1);
+            
+            const arrow2 = new THREE.Mesh(coneGeo, coneMat);
+            arrow2.position.set(-A*1.2, 0, 0);
+            arrow2.rotation.z = Math.PI/2;
+            scene.add(arrow2);
+            
+            // Grid
+            const grid = new THREE.GridHelper(10, 10, 0x444466, 0x333355);
+            grid.position.y = -0.5;
+            scene.add(grid);
+            
+            // Ejes
+            axesHelper = new THREE.AxesHelper(5);
+            scene.add(axesHelper);
+            
+            // Cápsula - Exterior VERDE ESPE, Interior ROJO ESPE
+            const extOpacity = parseFloat(document.getElementById('opacity').value) / 100;
+            exteriorMesh = createCapsuleGeometry(f, COLOR_ESPE_GREEN, extOpacity, false);
+            scene.add(exteriorMesh);
+            
+            interiorMesh = createCapsuleGeometry(g, COLOR_ESPE_RED, 0.4, true);
+            scene.add(interiorMesh);
+            
+            // Polígonos
+            let polyCount = 0;
+            if (exteriorMesh.geometry.index) polyCount += exteriorMesh.geometry.index.count / 3;
+            else polyCount += exteriorMesh.geometry.attributes.position.count / 3;
+            if (interiorMesh.geometry.index) polyCount += interiorMesh.geometry.index.count / 3;
+            else polyCount += interiorMesh.geometry.attributes.position.count / 3;
+            document.getElementById('polyCount').textContent = Math.round(polyCount);
+            
+            document.getElementById('loading').style.display = 'none';
+            
+            animate();
+            window.addEventListener('resize', onResize);
+        }
+        
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            
+            if (isRotating) {
+                const speed = 0.003 * rotationSpeed;
+                exteriorMesh.rotation.y += speed;
+                interiorMesh.rotation.y += speed;
+                if (cutawayMesh) cutawayMesh.rotation.y += speed;
+                if (cutawayPlane) cutawayPlane.rotation.y += speed;
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+            
+            frameCount++;
+            const now = Date.now();
+            if (now - lastFpsUpdate > 1000) {
+                document.getElementById('fpsDisplay').textContent = frameCount;
+                frameCount = 0;
+                lastFpsUpdate = now;
+            }
+        }
+        
+        function onResize() {
+            const container = document.getElementById('panel3d');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+        
+        // ================================================================
+        // 2. CONTROLES
+        // ================================================================
+        
+        function toggleRotation() {
+            isRotating = !isRotating;
+            const badge = document.getElementById('statusBadge');
+            badge.textContent = isRotating ? '● Activo' : '○ Pausado';
+            badge.style.color = isRotating ? '#00A651' : '#E3002B';
+        }
+        
+        function resetView() {
+            camera.position.set(12, 8, 12);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+        
+        function toggleWireframe() {
+            isWireframe = !isWireframe;
+            exteriorMesh.material.wireframe = isWireframe;
+            interiorMesh.material.wireframe = isWireframe;
+            if (cutawayMesh) cutawayMesh.material.wireframe = isWireframe;
+        }
+        
+        function toggleCutaway() {
+            isCutaway = !isCutaway;
+            
+            if (isCutaway) {
+                // Eliminar meshes anteriores
+                if (cutawayMesh) { scene.remove(cutawayMesh); cutawayMesh = null; }
+                if (cutawayPlane) { scene.remove(cutawayPlane); cutawayPlane = null; }
+                
+                // Crear media cápsula (corte en Y)
+                const points = [];
+                for (let i = 0; i <= 50; i++) {
+                    const t = i / 50;
+                    const x = -A + t * 2 * A;
+                    const r = f(x);
+                    if (r >= 0) points.push(new THREE.Vector3(x, r, 0));
+                }
+                
+                // Superficie exterior cortada (verde)
+                const geoExt = new THREE.LatheGeometry(points, 48, 0, Math.PI);
+                const matExt = new THREE.MeshPhysicalMaterial({
+                    color: COLOR_ESPE_GREEN,
+                    transparent: true,
+                    opacity: 0.85,
+                    roughness: 0.3,
+                    metalness: 0.1,
+                    clearcoat: 0.3,
+                    side: THREE.DoubleSide,
+                });
+                cutawayMesh = new THREE.Mesh(geoExt, matExt);
+                scene.add(cutawayMesh);
+                
+                // Superficie interior visible (rojo) - la cavidad
+                const pointsInt = [];
+                for (let i = 0; i <= 50; i++) {
+                    const t = i / 50;
+                    const x = -A + t * 2 * A;
+                    const r = g(x);
+                    if (r >= 0) pointsInt.push(new THREE.Vector3(x, r, 0));
+                }
+                pointsInt.reverse();
+                const geoInt = new THREE.LatheGeometry(pointsInt, 48, 0, Math.PI);
+                const matInt = new THREE.MeshPhysicalMaterial({
+                    color: COLOR_ESPE_RED,
+                    transparent: true,
+                    opacity: 0.6,
+                    roughness: 0.4,
+                    metalness: 0.05,
+                    side: THREE.DoubleSide,
+                });
+                const intMesh = new THREE.Mesh(geoInt, matInt);
+                scene.add(intMesh);
+                
+                // Plano de corte visible (blanco translúcido)
+                const planeGeo = new THREE.CircleGeometry(4.5, 48);
+                const planeMat = new THREE.MeshPhysicalMaterial({
+                    color: COLOR_ESPE_WHITE,
+                    transparent: true,
+                    opacity: 0.15,
+                    side: THREE.DoubleSide,
+                    roughness: 0.5,
+                    metalness: 0,
+                });
+                cutawayPlane = new THREE.Mesh(planeGeo, planeMat);
+                cutawayPlane.rotation.y = Math.PI / 2;
+                scene.add(cutawayPlane);
+                
+                // Borde del corte (línea verde brillante)
+                const borderPoints = [];
+                for (let i = 0; i <= 50; i++) {
+                    const t = i / 50;
+                    const x = -A + t * 2 * A;
+                    const r = f(x);
+                    if (r >= 0) borderPoints.push(new THREE.Vector3(x, 0, r));
+                }
+                const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints);
+                const borderMat = new THREE.LineBasicMaterial({ 
+                    color: 0x00ff88, 
+                    linewidth: 2,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const borderLine = new THREE.Line(borderGeo, borderMat);
+                scene.add(borderLine);
+                
+                // Ocultar originales
+                exteriorMesh.visible = false;
+                interiorMesh.visible = false;
+            } else {
+                // Restaurar
+                if (cutawayMesh) { scene.remove(cutawayMesh); cutawayMesh = null; }
+                if (cutawayPlane) { scene.remove(cutawayPlane); cutawayPlane = null; }
+                exteriorMesh.visible = true;
+                interiorMesh.visible = true;
+            }
+        }
+        
+        function toggleAxes() {
+            showAxes = !showAxes;
+            axesHelper.visible = showAxes;
+        }
+        
+        function screenshot() {
+            renderer.render(scene, camera);
+            const link = document.createElement('a');
+            link.download = 'capsula_3d_espe.png';
+            link.href = renderer.domElement.toDataURL('image/png');
+            link.click();
+        }
+        
+        document.getElementById('rotSpeed').addEventListener('input', function() {
+            rotationSpeed = parseFloat(this.value);
+            document.getElementById('rotSpeedVal').textContent = rotationSpeed.toFixed(1) + 'x';
+        });
+        
+        document.getElementById('opacity').addEventListener('input', function() {
+            const val = parseInt(this.value) / 100;
+            document.getElementById('opacityVal').textContent = Math.round(val * 100) + '%';
+            exteriorMesh.material.opacity = val;
+        });
+        
+        document.getElementById('zoom').addEventListener('input', function() {
+            const val = parseInt(this.value) / 100;
+            document.getElementById('zoomVal').textContent = Math.round(val * 100) + '%';
+            const dist = 12 / val;
+            const dir = camera.position.clone().normalize();
+            camera.position.copy(dir.multiplyScalar(dist));
+            controls.update();
+        });
+        
+        // ================================================================
+        // 3. ANIMACIÓN 2D CON CANVAS
+        // ================================================================
+        
+        function initAnimacion2D() {
+            const canvas = document.getElementById('graficaAnimada');
+            const ctx = canvas.getContext('2d');
+            
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width - 16;
+                canvas.height = rect.height - 16;
+            }
+            resize();
+            window.addEventListener('resize', resize);
+            
+            const xMin = -4.5, xMax = 4.5;
+            const yMin = -0.5, yMax = 3.8;
+            
+            function toScreenX(x) {
+                return (x - xMin) / (xMax - xMin) * canvas.width * 0.85 + canvas.width * 0.075;
+            }
+            
+            function toScreenY(y) {
+                return canvas.height - ((y - yMin) / (yMax - yMin) * canvas.height * 0.85 + canvas.height * 0.075);
+            }
+            
+            let t = 0;
+            
+            function draw() {
+                t += 0.015;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Fondo
+                const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                grad.addColorStop(0, 'rgba(10, 10, 42, 0.95)');
+                grad.addColorStop(1, 'rgba(26, 10, 62, 0.95)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Grid
+                ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                ctx.lineWidth = 0.5;
+                for (let x = -4; x <= 4; x += 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(toScreenX(x), toScreenY(yMin));
+                    ctx.lineTo(toScreenX(x), toScreenY(yMax));
+                    ctx.stroke();
+                }
+                for (let y = 0; y <= 3; y += 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(toScreenX(xMin), toScreenY(y));
+                    ctx.lineTo(toScreenX(xMax), toScreenY(y));
+                    ctx.stroke();
+                }
+                
+                // Ejes
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(toScreenX(xMin), toScreenY(0));
+                ctx.lineTo(toScreenX(xMax), toScreenY(0));
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(toScreenX(0), toScreenY(yMin));
+                ctx.lineTo(toScreenX(0), toScreenY(yMax));
+                ctx.stroke();
+                
+                // Etiquetas
+                ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                ctx.font = '10px Arial';
+                ctx.textAlign = 'center';
+                for (let x = -4; x <= 4; x += 1) {
+                    if (x !== 0) ctx.fillText(x, toScreenX(x), toScreenY(0) + 18);
+                }
+                ctx.fillText('0', toScreenX(0), toScreenY(0) + 18);
+                ctx.fillText('x', toScreenX(xMax) + 5, toScreenY(0) + 5);
+                ctx.textAlign = 'right';
+                for (let y = 1; y <= 3; y += 1) {
+                    ctx.fillText(y, toScreenX(0) - 8, toScreenY(y) + 4);
+                }
+                ctx.fillText('y', toScreenX(0) - 8, toScreenY(yMax) - 5);
+                
+                // Datos
+                const n = 200;
+                const fData = [], gData = [];
+                for (let i = 0; i < n; i++) {
+                    const x = -4 + (i / n) * 8;
+                    fData.push({x, y: f(x)});
+                    gData.push({x, y: g(x)});
+                }
+                
+                const progress = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t));
+                const maxX = -4 + progress * 8;
+                
+                // Área
+                ctx.beginPath();
+                let started = false;
+                for (let i = 0; i < fData.length; i++) {
+                    if (fData[i].x <= maxX) {
+                        if (!started) {
+                            ctx.moveTo(toScreenX(fData[i].x), toScreenY(fData[i].y));
+                            started = true;
+                        } else {
+                            ctx.lineTo(toScreenX(fData[i].x), toScreenY(fData[i].y));
+                        }
+                    }
+                }
+                for (let i = fData.length - 1; i >= 0; i--) {
+                    if (fData[i].x <= maxX) {
+                        ctx.lineTo(toScreenX(gData[i].x), toScreenY(gData[i].y));
+                    }
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(0, 166, 81, 0.25)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0, 166, 81, 0.3)';
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+                
+                // Línea de barrido
+                if (maxX < 4) {
+                    ctx.beginPath();
+                    ctx.moveTo(toScreenX(maxX), toScreenY(yMin));
+                    ctx.lineTo(toScreenX(maxX), toScreenY(yMax));
+                    ctx.strokeStyle = 'rgba(227, 0, 43, 0.7)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([4, 4]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                
+                // Curva f(x) - VERDE ESPE
+                ctx.beginPath();
+                for (let i = 0; i < fData.length; i++) {
+                    const px = toScreenX(fData[i].x);
+                    const py = toScreenY(fData[i].y);
+                    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = '#00A651';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                
+                // Curva g(x) - ROJO ESPE
+                ctx.beginPath();
+                for (let i = 0; i < gData.length; i++) {
+                    const px = toScreenX(gData[i].x);
+                    const py = toScreenY(gData[i].y);
+                    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = '#E3002B';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                
+                // Etiquetas
+                ctx.font = '11px Arial';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#00A651';
+                ctx.fillText('f(x) Exterior', toScreenX(2.5), toScreenY(f(2.5)) - 10);
+                ctx.fillStyle = '#E3002B';
+                ctx.fillText('g(x) Interior', toScreenX(2.5), toScreenY(g(2.5)) + 18);
+                
+                // Área
+                ctx.fillStyle = 'rgba(255,215,0,0.9)';
+                ctx.font = 'bold 13px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`Área = ${(8/3).toFixed(3)} cm²`, toScreenX(0), toScreenY(2.2));
+                
+                // Progreso
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.font = '9px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`Barriendo el área... ${Math.round(progress * 100)}%`, toScreenX(0), toScreenY(-0.2));
+                
+                requestAnimationFrame(draw);
+            }
+            
+            draw();
+        }
+        
+        // ================================================================
+        // 4. INICIALIZACIÓN
+        // ================================================================
+        
+        window.addEventListener('load', function() {
+            initScene();
+            initAnimacion2D();
+            setTimeout(onResize, 200);
+        });
+        
+        window.addEventListener('beforeunload', function() {
+            if (animationId) cancelAnimationFrame(animationId);
+        });
+    </script>
+</body>
+</html>
